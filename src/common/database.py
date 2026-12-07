@@ -1,14 +1,17 @@
+import os
+
 import pymongo
 
 
 class Database:
-    URI = "mongodb://127.0.0.1:27017"
+    URI = os.environ.get("AUTHIA_MONGO_URI", "mongodb://127.0.0.1:27017")
+    DATABASE_NAME = os.environ.get("AUTHIA_MONGO_DATABASE", "Bank")
     DATABASE = None
 
     @staticmethod
     def initialize():
         client = pymongo.MongoClient(Database.URI)
-        Database.DATABASE = client['Bank']
+        Database.DATABASE = client[Database.DATABASE_NAME]
 
     @staticmethod
     def insert(collection, data):

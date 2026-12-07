@@ -2,6 +2,7 @@ from sklearn.metrics import roc_curve
 from common.database import Database
 from models.Client import Client
 import csv
+import hmac
 import os
 from flask import Flask, render_template, request, session, make_response
 import pandas as pd
@@ -13,10 +14,30 @@ app = Flask(__name__,
             template_folder='../templates',
             static_url_path='',
             static_folder='../static')
-app.secret_key = "secret"
+app.secret_key = os.environ.get("AUTHIA_FLASK_SECRET", "secret")
 Database.initialize()
 tempvalue = ''
 tempvalue_reg = ''
+_proxy_required = os.environ.get("AUTHIA_REQUIRE_PROXY", "").strip() == "1"
+_proxy_token = os.environ.get("AUTHIA_PROXY_TOKEN", "")
+
+
+@app.before_request
+def enforce_authai_proxy():
+    if not _proxy_required:
+        return None
+    path_key = request.path.strip("/").split("/", 1)[0]
+    if path_key in {"", "userlogin", "userregis", "about", "post", "contact",
+                    "services", "adminlogin", "static", "favicon.ico", "css",
+                    "js", "img", "fonts"}:
+        return None
+    supplied_token = request.headers.get("X-AuthAI-Proxy-Token", "")
+    account_id = request.headers.get("X-AuthAI-Account-ID", "")
+    role = request.headers.get("X-AuthAI-Role", "")
+    if (not _proxy_token or not hmac.compare_digest(supplied_token, _proxy_token)
+            or not account_id or role not in {"customer", "reviewer", "admin"}):
+        return {"error": "AuthAI proxy authorization is required"}, 403
+    return None
 
 
 @app.route('/')
